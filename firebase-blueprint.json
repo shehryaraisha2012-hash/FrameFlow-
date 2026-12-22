@@ -1,0 +1,121 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private authenticated creator profile and studio preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owner." },
+        "username": { "type": "string", "description": "Unique creator handle." },
+        "displayName": { "type": "string", "description": "Display name shown in profile." },
+        "bio": { "type": "string", "description": "Short creator biography." },
+        "photoUrl": { "type": "string", "description": "Profile avatar URL." },
+        "preferredFps": { "type": "integer", "description": "Default animation FPS." },
+        "defaultCanvasPreset": { "type": "string", "description": "Default canvas aspect preset." },
+        "onionSkinOpacity": { "type": "number", "description": "Default onion skin alpha." },
+        "darkTheme": { "type": "boolean", "description": "Studio dark mode preference." },
+        "autoSave": { "type": "boolean", "description": "Auto-save toggle." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "username", "displayName", "preferredFps", "createdAt", "updatedAt"]
+    },
+    "AnimationProject": {
+      "title": "Animation Project",
+      "description": "User-owned 2D animation project with serialized layers, frames, vector strokes, and asset instances.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owner." },
+        "title": { "type": "string", "description": "Project title." },
+        "description": { "type": "string", "description": "Project description." },
+        "category": { "type": "string", "description": "Project tag or category." },
+        "canvasWidth": { "type": "integer", "description": "Canvas width in px." },
+        "canvasHeight": { "type": "integer", "description": "Canvas height in px." },
+        "fps": { "type": "integer", "description": "Frames per second." },
+        "layerCount": { "type": "integer", "description": "Total layers in project." },
+        "frameCount": { "type": "integer", "description": "Total frames in timeline." },
+        "favorite": { "type": "boolean", "description": "Whether user favorited project." },
+        "thumbnailColorHex": { "type": "string", "description": "Accent color hex for cards." },
+        "sceneJson": { "type": "string", "description": "Serialized animation scene JSON." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "title", "canvasWidth", "canvasHeight", "fps", "layerCount", "frameCount", "favorite", "sceneJson", "createdAt", "updatedAt"]
+    },
+    "UserAsset": {
+      "title": "User Asset",
+      "description": "User-uploaded or customized asset stored in the creator Asset Library.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owner." },
+        "name": { "type": "string", "description": "Asset name." },
+        "category": { "type": "string", "description": "Asset category." },
+        "fileType": { "type": "string", "description": "Asset format (VECTOR, PNG, JPEG)." },
+        "keywords": { "type": "string", "description": "Comma-separated searchable keywords." },
+        "strokeJson": { "type": "string", "description": "Optional serialized vector strokes." },
+        "imageBase64": { "type": "string", "description": "Optional compressed image base64 payload." },
+        "favorite": { "type": "boolean", "description": "Whether user favorited asset." },
+        "lastUsedAt": { "type": "string", "format": "date-time", "description": "Last time asset was inserted." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "name", "category", "fileType", "favorite", "createdAt", "updatedAt"]
+    },
+    "UserNotification": {
+      "title": "User Notification",
+      "description": "Activity and AI generation notifications for the creator.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owner." },
+        "title": { "type": "string", "description": "Notification title." },
+        "message": { "type": "string", "description": "Notification body." },
+        "kind": { "type": "string", "description": "Notification category." },
+        "read": { "type": "boolean", "description": "Read status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." }
+      },
+      "required": ["userId", "title", "message", "kind", "read", "createdAt"]
+    },
+    "PublicShowcase": {
+      "title": "Public Showcase",
+      "description": "Published community animation showcase.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string", "description": "Publisher Firebase Auth UID." },
+        "authorName": { "type": "string", "description": "Publisher display name." },
+        "title": { "type": "string", "description": "Showcase title." },
+        "category": { "type": "string", "description": "Animation style category." },
+        "fps": { "type": "integer", "description": "Playback FPS." },
+        "frameCount": { "type": "integer", "description": "Frame count." },
+        "likeCount": { "type": "integer", "description": "Number of likes." },
+        "published": { "type": "boolean", "description": "Visibility flag." },
+        "accentHex": { "type": "string", "description": "Card accent hex." },
+        "sceneJson": { "type": "string", "description": "Serialized animation scene JSON for remixing." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["authorUid", "authorName", "title", "category", "fps", "frameCount", "likeCount", "published", "sceneJson", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Owner-only creator profile and preferences."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "AnimationProject" },
+      "description": "Owner-only animation projects."
+    },
+    "/users/{userId}/assets/{assetId}": {
+      "schema": { "$ref": "UserAsset" },
+      "description": "Owner-only uploaded/saved asset library entries."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "UserNotification" },
+      "description": "Owner-only activity notifications."
+    },
+    "/public_showcases/{showcaseId}": {
+      "schema": { "$ref": "PublicShowcase" },
+      "description": "Published non-PII community animation showcases."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "FrameFlow",
+  "description": "2D animation studio with frame-by-frame timeline, layers, asset library, cloud sync, and an AI Animation Assistant that animates your own drawings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

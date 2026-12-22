@@ -1,0 +1,221 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.username is string && data.username.size() >= 2 && data.username.size() <= 40 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.preferredFps is int && data.preferredFps >= 1 && data.preferredFps <= 60 &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 300)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('defaultCanvasPreset' in data) || (data.defaultCanvasPreset is string && data.defaultCanvasPreset.size() <= 40)) &&
+             (!('onionSkinOpacity' in data) || (data.onionSkinOpacity is number && data.onionSkinOpacity >= 0 && data.onionSkinOpacity <= 1)) &&
+             (!('darkTheme' in data) || data.darkTheme is bool) &&
+             (!('autoSave' in data) || data.autoSave is bool);
+    }
+
+    function isValidProject(data, ownerUid) {
+      return data.userId is string && data.userId == ownerUid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.canvasWidth is int && data.canvasWidth >= 64 && data.canvasWidth <= 4096 &&
+             data.canvasHeight is int && data.canvasHeight >= 64 && data.canvasHeight <= 4096 &&
+             data.fps is int && data.fps >= 1 && data.fps <= 60 &&
+             data.layerCount is int && data.layerCount >= 1 && data.layerCount <= 50 &&
+             data.frameCount is int && data.frameCount >= 1 && data.frameCount <= 300 &&
+             data.favorite is bool &&
+             data.sceneJson is string && data.sceneJson.size() >= 2 && data.sceneJson.size() <= 750000 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 50)) &&
+             (!('thumbnailColorHex' in data) || (data.thumbnailColorHex is string && data.thumbnailColorHex.size() <= 16));
+    }
+
+    function isValidAsset(data, ownerUid) {
+      return data.userId is string && data.userId == ownerUid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.category is string && data.category in ['Characters', 'Backgrounds', 'Props', 'Objects', 'Animation Assets', 'User Uploads'] &&
+             data.fileType is string && data.fileType in ['VECTOR', 'PNG', 'JPEG'] &&
+             data.favorite is bool &&
+             (!('keywords' in data) || (data.keywords is string && data.keywords.size() <= 300)) &&
+             (!('strokeJson' in data) || (data.strokeJson is string && data.strokeJson.size() <= 250000)) &&
+             (!('imageBase64' in data) || (data.imageBase64 is string && data.imageBase64.size() <= 450000)) &&
+             (!('lastUsedAt' in data) || isValidTimestamp(data.lastUsedAt));
+    }
+
+    function isValidNotification(data, ownerUid) {
+      return data.userId is string && data.userId == ownerUid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+             data.kind is string && data.kind.size() >= 1 && data.kind.size() <= 40 &&
+             data.read is bool;
+    }
+
+    function isValidShowcase(data) {
+      return data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 50 &&
+             data.fps is int && data.fps >= 1 && data.fps <= 60 &&
+             data.frameCount is int && data.frameCount >= 1 && data.frameCount <= 300 &&
+             data.likeCount is int && data.likeCount >= 0 && data.likeCount <= 10000000 &&
+             data.published is bool &&
+             data.sceneJson is string && data.sceneJson.size() >= 2 && data.sceneJson.size() <= 600000 &&
+             (!('accentHex' in data) || (data.accentHex is string && data.accentHex.size() <= 16));
+    }
+
+    // 1. Private User Profile & Settings
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().keys().hasAll(['userId', 'username', 'displayName', 'preferredFps', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'username', 'displayName', 'bio', 'photoUrl', 'preferredFps', 'defaultCanvasPreset', 'onionSkinOpacity', 'darkTheme', 'autoSave', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       isOwner(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName', 'bio', 'photoUrl', 'preferredFps', 'defaultCanvasPreset', 'onionSkinOpacity', 'darkTheme', 'autoSave', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // 2. User Animation Projects
+      match /projects/{projectId} {
+        allow get: if isValidId(projectId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(projectId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'canvasWidth', 'canvasHeight', 'fps', 'layerCount', 'frameCount', 'favorite', 'sceneJson', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'description', 'category', 'canvasWidth', 'canvasHeight', 'fps', 'layerCount', 'frameCount', 'favorite', 'thumbnailColorHex', 'sceneJson', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidProject(incoming(), userId);
+
+        allow update: if isValidId(projectId) &&
+                         isValidProject(incoming(), userId) &&
+                         isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'canvasWidth', 'canvasHeight', 'fps', 'layerCount', 'frameCount', 'favorite', 'thumbnailColorHex', 'sceneJson', 'updatedAt']);
+
+        allow delete: if isValidId(projectId) && isOwner(userId);
+      }
+
+      // 3. User Asset Library
+      match /assets/{assetId} {
+        allow get: if isValidId(assetId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(assetId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'category', 'fileType', 'favorite', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'category', 'fileType', 'keywords', 'strokeJson', 'imageBase64', 'favorite', 'lastUsedAt', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidAsset(incoming(), userId);
+
+        allow update: if isValidId(assetId) &&
+                         isValidAsset(incoming(), userId) &&
+                         isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'keywords', 'strokeJson', 'imageBase64', 'favorite', 'lastUsedAt', 'updatedAt']);
+
+        allow delete: if isValidId(assetId) && isOwner(userId);
+      }
+
+      // 4. User Notifications
+      match /notifications/{notificationId} {
+        allow get: if isValidId(notificationId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(notificationId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'message', 'kind', 'read', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'message', 'kind', 'read', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidNotification(incoming(), userId);
+
+        allow update: if isValidId(notificationId) &&
+                         isValidNotification(incoming(), userId) &&
+                         isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+
+        allow delete: if isValidId(notificationId) && isOwner(userId);
+      }
+    }
+
+    // 5. Published Community Showcases (non-PII, query-filtered by published == true)
+    match /public_showcases/{showcaseId} {
+      allow get: if isSignedIn() && isValidId(showcaseId) && (existing().published == true || existing().authorUid == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.published == true;
+
+      allow create: if isSignedIn() &&
+                       isValidId(showcaseId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().likeCount == 0 &&
+                       incoming().keys().hasAll(['authorUid', 'authorName', 'title', 'category', 'fps', 'frameCount', 'likeCount', 'published', 'sceneJson', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorUid', 'authorName', 'title', 'category', 'fps', 'frameCount', 'likeCount', 'published', 'accentHex', 'sceneJson', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidShowcase(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(showcaseId) &&
+                       isValidShowcase(incoming()) &&
+                       incoming().authorUid == existing().authorUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         (existing().authorUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'published', 'accentHex', 'sceneJson', 'fps', 'frameCount', 'updatedAt'])) ||
+                         (existing().published == true &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['likeCount', 'updatedAt']) &&
+                          (incoming().likeCount == existing().likeCount + 1 || incoming().likeCount == existing().likeCount - 1))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(showcaseId) && existing().authorUid == request.auth.uid;
+    }
+  }
+}
